@@ -1,0 +1,22 @@
+# Python / Backend
+__pycache__/
+*.py[cod]
+*$py.class
+*.db
+*.sqlite3
+edgepredict.db
+venv/
+env/
+.env
+
+# Node / React / Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.cache/
+*.log
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
