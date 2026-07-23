@@ -35,6 +35,9 @@
 [ React.js Glassmorphic Web Dashboard ]
 ```
 
+## 📁 Repository Structure & API Documentation
+For complete directory breakdown and REST API documentation, see [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
+
 ---
 
 ## 🛠️ Tech Stack
