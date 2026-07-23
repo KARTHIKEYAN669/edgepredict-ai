@@ -2,7 +2,6 @@
 
 [![Tata Technologies InnoVent 2026-27](https://img.shields.io/badge/Tata%20Technologies-InnoVent%202026--27-orange)](https://www.tatatechnologies.com)
 [![Category](https://img.shields.io/badge/Category-Edge%20AI%20Predictive%20Maintenance-blue)](#-project-category)
-[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 **EdgePredict AI** is a novel local Edge AI architecture developed for **Tata Technologies InnoVent 2026-27** under **Category 3.2.1.3 & 3.2.2.5** (*Edge AI for Vehicle Health & Intelligent Industrial Heavy Machinery*).
 
@@ -34,9 +33,6 @@
    │ [ WebSocket / REST ]
 [ React.js Glassmorphic Web Dashboard ]
 ```
-
-## 📁 Repository Structure & API Documentation
-For complete directory breakdown and REST API documentation, see [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
 
 ---
 
