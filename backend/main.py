@@ -111,6 +111,49 @@ def get_machine_sensors(machine_id: str, limit: int = 30, db: Session = Depends(
     # Reverse to return oldest to newest for charting
     return list(reversed(readings))
 
+ACTIVE_INJECTED_FAULTS = {}
+
+class FaultInjectionRequest(BaseModel):
+    fault_type: str  # bearing, overheat, unbalanced, leak, reset
+
+@app.get("/api/simulator/faults")
+def get_active_faults():
+    return ACTIVE_INJECTED_FAULTS
+
+@app.post("/api/machines/{machine_id}/inject-fault")
+def inject_machine_fault(machine_id: str, payload: FaultInjectionRequest, db: Session = Depends(get_db)):
+    machine = db.query(Machine).filter(Machine.id == machine_id).first()
+    if not machine:
+        raise HTTPException(status_code=404, detail="Machine not found")
+
+    fault = payload.fault_type.lower()
+    if fault in ["reset", "none", "normal"]:
+        ACTIVE_INJECTED_FAULTS[machine_id] = None
+        machine.status = "Healthy"
+        machine.status_message = "All systems nominal (Fault cleared)"
+        machine.failure_risk = 5.0
+        machine.predicted_failure_type = "None"
+        machine.health_score = 95.0
+        machine.rul_hours = 3750.0
+        machine.rul_days = 234.0
+    else:
+        ACTIVE_INJECTED_FAULTS[machine_id] = fault
+        fault_name_map = {
+            "bearing": "Bearing Fault",
+            "overheat": "Overheating",
+            "unbalanced": "Unbalanced Load",
+            "leak": "Pressure Leak"
+        }
+        name = fault_name_map.get(fault, fault.title())
+        machine.status = "Critical" if fault in ["bearing", "overheat"] else "Warning"
+        machine.status_message = f"Fault Injected: Simulated {name}"
+        machine.predicted_failure_type = name
+        machine.failure_risk = 88.5
+
+    db.commit()
+    db.refresh(machine)
+    return {"status": "success", "machine_id": machine_id, "active_fault": ACTIVE_INJECTED_FAULTS.get(machine_id)}
+
 @app.post("/api/telemetry")
 def receive_telemetry(data: TelemetryData, db: Session = Depends(get_db)):
     # Add sensor reading
@@ -135,7 +178,8 @@ def receive_telemetry(data: TelemetryData, db: Session = Depends(get_db)):
         "acoustic": data.acoustic,
         "current": data.current,
         "pressure": data.pressure,
-        "rpm": data.rpm
+        "rpm": data.rpm,
+        "operating_hours": data.operating_hours
     }
     prediction = predictor.predict(sensor_dict)
 
@@ -145,6 +189,9 @@ def receive_telemetry(data: TelemetryData, db: Session = Depends(get_db)):
         machine.failure_risk = prediction["failure_risk"]
         machine.predicted_failure_type = prediction["predicted_class"]
         machine.operating_hours = data.operating_hours
+        machine.rul_hours = prediction.get("rul_hours", 3750.0)
+        machine.rul_days = prediction.get("rul_days", 234.0)
+        machine.health_score = prediction.get("health_score", 95.0)
         machine.last_update = datetime.utcnow()
         
         # Determine overall machine status

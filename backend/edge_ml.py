@@ -107,11 +107,32 @@ class EdgePredictor:
         # Sort causes by weight descending
         causes = sorted(causes, key=lambda c: c["weight"], reverse=True)
 
+        # Equipment Remaining Useful Life (RUL) Estimator calculation
+        # Baseline max component life: 5000 operating hours
+        operating_hrs = sensor_data.get("operating_hours", 1000.0)
+        base_rul = max(10.0, 5000.0 - operating_hrs)
+
+        if failure_risk > 0.75:
+            # Critical status: RUL accelerated degradation down to 12 - 72 hours (1 - 4 days)
+            rul_hours = round(max(8.0, 72.0 * (1.0 - (failure_risk - 0.75) * 3)), 1)
+        elif failure_risk > 0.35:
+            # Warning status: RUL between 72 - 360 hours (4 - 22 days)
+            rul_hours = round(max(72.0, 360.0 * (1.0 - (failure_risk - 0.35) * 1.8)), 1)
+        else:
+            # Healthy status: RUL standard estimation based on operating wear
+            rul_hours = round(base_rul * (1.0 - failure_risk * 0.5), 1)
+
+        rul_days = round(rul_hours / 16.0, 1) # Assuming 16 operational hours per day
+        health_score = round(max(0.0, min(100.0, (1.0 - failure_risk) * 100.0)), 1)
+
         return {
             "predicted_class": predicted_class,
             "failure_risk": round(failure_risk * 100, 2),
             "causes": causes[:3],
-            "recommendation": self.get_recommendation(predicted_class)
+            "recommendation": self.get_recommendation(predicted_class),
+            "rul_hours": rul_hours,
+            "rul_days": rul_days,
+            "health_score": health_score
         }
 
     def get_recommendation(self, fault_type: str) -> str:

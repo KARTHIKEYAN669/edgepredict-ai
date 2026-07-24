@@ -125,6 +125,22 @@ export default function App() {
     }
   };
 
+  const handleInjectFault = async (machineId, faultType) => {
+    try {
+      const res = await fetch(`${API_BASE}/machines/${machineId}/inject-fault`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fault_type: faultType })
+      });
+      if (res.ok) {
+        fetchMachines();
+        fetchSensorHistory(machineId);
+      }
+    } catch (err) {
+      console.error('Error injecting fault:', err);
+    }
+  };
+
   const handleComplaintSubmit = async (e) => {
     e.preventDefault();
     if (!complaintForm.description.trim()) return;
@@ -698,33 +714,123 @@ export default function App() {
         {/* 2. MACHINE MONITORING VIEW */}
         {activeTab === 'monitoring' && (
           <div>
-            <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '1.5rem' }}>
-              {machines.map(m => (
-                <button
-                  key={m.id}
-                  className={`btn ${selectedMachineId === m.id ? 'btn-primary' : 'btn-secondary'}`}
-                  onClick={() => setSelectedMachineId(m.id)}
-                >
-                  {m.name} ({m.id})
-                </button>
-              ))}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+              <div style={{ display: 'flex', gap: '0.75rem' }}>
+                {machines.map(m => (
+                  <button
+                    key={m.id}
+                    className={`btn ${selectedMachineId === m.id ? 'btn-primary' : 'btn-secondary'}`}
+                    onClick={() => setSelectedMachineId(m.id)}
+                  >
+                    {m.name} ({m.id})
+                  </button>
+                ))}
+              </div>
+
+              <span className={`badge badge-${(currentMachine?.status || 'Healthy').toLowerCase()}`}>
+                Status: {currentMachine?.status || 'Healthy'}
+              </span>
             </div>
 
+            {/* Equipment Remaining Useful Life (RUL) & Health Score Card */}
+            <div className="glass-card" style={{ marginBottom: '1.5rem', background: 'linear-gradient(135deg, rgba(13, 19, 31, 0.85), rgba(0, 242, 254, 0.05))', border: '1px solid rgba(0, 242, 254, 0.2)' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1.2fr', gap: '1.5rem', alignItems: 'center' }}>
+                <div>
+                  <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: '0.3rem' }}>
+                    ⏱️ Equipment Remaining Useful Life (RUL)
+                  </div>
+                  <div style={{ fontSize: '1.85rem', fontWeight: 800, color: currentMachine?.rul_hours < 100 ? 'var(--accent-red)' : currentMachine?.rul_hours < 500 ? 'var(--accent-yellow)' : 'var(--accent-green)' }}>
+                    {currentMachine?.rul_hours ?? 3750} hrs
+                    <span style={{ fontSize: '0.9rem', fontWeight: 500, color: 'var(--text-muted)', marginLeft: '0.5rem' }}>
+                      (~{currentMachine?.rul_days ?? 234} days)
+                    </span>
+                  </div>
+                </div>
+
+                <div>
+                  <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: '0.3rem' }}>
+                    🛡️ Health Score
+                  </div>
+                  <div style={{ fontSize: '1.85rem', fontWeight: 800, color: currentMachine?.health_score < 50 ? 'var(--accent-red)' : currentMachine?.health_score < 75 ? 'var(--accent-yellow)' : 'var(--accent-green)' }}>
+                    {currentMachine?.health_score ?? 95}%
+                  </div>
+                </div>
+
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', marginBottom: '0.4rem' }}>
+                    <span>Asset Health Integrity</span>
+                    <span>{currentMachine?.health_score ?? 95}%</span>
+                  </div>
+                  <div className="progress-bar-bg">
+                    <div 
+                      className="progress-bar-fill" 
+                      style={{ 
+                        width: `${currentMachine?.health_score ?? 95}%`,
+                        background: currentMachine?.health_score < 50 ? 'var(--accent-red)' : currentMachine?.health_score < 75 ? 'var(--accent-yellow)' : 'var(--accent-green)' 
+                      }} 
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Interactive Fault Injector Panel */}
+            <div className="glass-card" style={{ marginBottom: '1.5rem', borderColor: 'rgba(245, 158, 11, 0.3)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+                <h3 style={{ fontSize: '1rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--accent-yellow)' }}>
+                  <AlertTriangle size={18} />
+                  Interactive Fault Injector Simulator ({currentMachine?.name || selectedMachineId})
+                </h3>
+                <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                  Click to simulate real-time machine wear & trigger Edge AI inference
+                </span>
+              </div>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem' }}>
+                <button 
+                  className="btn btn-secondary"
+                  style={{ borderColor: 'rgba(239, 68, 68, 0.4)', color: '#fca5a5' }}
+                  onClick={() => handleInjectFault(selectedMachineId, 'bearing')}
+                >
+                  ⚡ Inject Bearing Wear
+                </button>
+                <button 
+                  className="btn btn-secondary"
+                  style={{ borderColor: 'rgba(245, 158, 11, 0.4)', color: '#fcd34d' }}
+                  onClick={() => handleInjectFault(selectedMachineId, 'overheat')}
+                >
+                  🌡️ Inject Overheating
+                </button>
+                <button 
+                  className="btn btn-secondary"
+                  style={{ borderColor: 'rgba(79, 172, 254, 0.4)', color: '#93c5fd' }}
+                  onClick={() => handleInjectFault(selectedMachineId, 'unbalanced')}
+                >
+                  🔄 Inject Motor Imbalance
+                </button>
+                <button 
+                  className="btn btn-secondary"
+                  style={{ borderColor: 'rgba(168, 85, 247, 0.4)', color: '#d8b4fe' }}
+                  onClick={() => handleInjectFault(selectedMachineId, 'leak')}
+                >
+                  💨 Inject Pressure Leak
+                </button>
+                <button 
+                  className="btn btn-primary"
+                  style={{ background: 'linear-gradient(135deg, #10b981, #059669)', color: '#fff' }}
+                  onClick={() => handleInjectFault(selectedMachineId, 'reset')}
+                >
+                  🟢 Reset / Clear Faults
+                </button>
+              </div>
+            </div>
+
+            {/* Live Telemetry Sensors Row */}
             <div className="stats-grid">
               <div className="glass-card">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-                  <Thermometer size={18} color="var(--accent-red)" />
-                  <span>Temperature</span>
-                </div>
-                <div style={{ fontSize: '1.75rem', fontWeight: 700, marginTop: '0.5rem' }}>
-                  {latestSensor.temperature ?? '--'} °C
-                </div>
-              </div>
-
-              <div className="glass-card">
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
                   <Activity size={18} color="var(--accent-cyan)" />
-                  <span>Vibration</span>
+                  <span>Vibration (mm/s)</span>
                 </div>
                 <div style={{ fontSize: '1.75rem', fontWeight: 700, marginTop: '0.5rem' }}>
                   {latestSensor.vibration ?? '--'} mm/s
@@ -733,8 +839,28 @@ export default function App() {
 
               <div className="glass-card">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+                  <Thermometer size={18} color="var(--accent-red)" />
+                  <span>Temperature (°C)</span>
+                </div>
+                <div style={{ fontSize: '1.75rem', fontWeight: 700, marginTop: '0.5rem' }}>
+                  {latestSensor.temperature ?? '--'} °C
+                </div>
+              </div>
+
+              <div className="glass-card">
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+                  <Zap size={18} color="var(--accent-yellow)" />
+                  <span>Acoustic Noise (dB)</span>
+                </div>
+                <div style={{ fontSize: '1.75rem', fontWeight: 700, marginTop: '0.5rem' }}>
+                  {latestSensor.acoustic ?? '--'} dB
+                </div>
+              </div>
+
+              <div className="glass-card">
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
                   <Gauge size={18} color="var(--accent-blue)" />
-                  <span>Pressure</span>
+                  <span>Pressure (bar)</span>
                 </div>
                 <div style={{ fontSize: '1.75rem', fontWeight: 700, marginTop: '0.5rem' }}>
                   {latestSensor.pressure ?? '--'} bar
@@ -743,21 +869,11 @@ export default function App() {
 
               <div className="glass-card">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-                  <TrendingUp size={18} color="var(--accent-yellow)" />
+                  <TrendingUp size={18} color="#a855f7" />
                   <span>RPM Speed</span>
                 </div>
                 <div style={{ fontSize: '1.75rem', fontWeight: 700, marginTop: '0.5rem' }}>
                   {latestSensor.rpm ?? '--'} RPM
-                </div>
-              </div>
-
-              <div className="glass-card">
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-                  <Zap size={18} color="#a855f7" />
-                  <span>Power Consumption</span>
-                </div>
-                <div style={{ fontSize: '1.75rem', fontWeight: 700, marginTop: '0.5rem' }}>
-                  {latestSensor.power_consumption ?? '--'} kW
                 </div>
               </div>
 
@@ -772,14 +888,17 @@ export default function App() {
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', marginBottom: '2rem' }}>
+            {/* 3 Dynamic Recharts Stream Graphs */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '1.25rem', marginBottom: '2rem' }}>
               <div className="glass-card">
-                <h3 style={{ fontSize: '1rem', fontWeight: 600, marginBottom: '1rem' }}>Vibration Trend (mm/s)</h3>
-                <ResponsiveContainer width="100%" height={220}>
+                <h3 style={{ fontSize: '0.95rem', fontWeight: 600, marginBottom: '1rem', color: 'var(--accent-cyan)' }}>
+                  📳 Vibration Stream (mm/s)
+                </h3>
+                <ResponsiveContainer width="100%" height={200}>
                   <LineChart data={sensorHistory}>
                     <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                    <XAxis dataKey="time" stroke="#9ca3af" fontSize={10} />
-                    <YAxis stroke="#9ca3af" fontSize={10} />
+                    <XAxis dataKey="time" stroke="#9ca3af" fontSize={9} />
+                    <YAxis stroke="#9ca3af" fontSize={9} />
                     <Tooltip contentStyle={{ background: '#151e2f', border: '1px solid #374151' }} />
                     <Line type="monotone" dataKey="vibration" stroke="#00f2fe" strokeWidth={2} dot={false} />
                   </LineChart>
@@ -787,14 +906,31 @@ export default function App() {
               </div>
 
               <div className="glass-card">
-                <h3 style={{ fontSize: '1rem', fontWeight: 600, marginBottom: '1rem' }}>Temperature Trend (°C)</h3>
-                <ResponsiveContainer width="100%" height={220}>
+                <h3 style={{ fontSize: '0.95rem', fontWeight: 600, marginBottom: '1rem', color: 'var(--accent-red)' }}>
+                  🌡️ Temperature Stream (°C)
+                </h3>
+                <ResponsiveContainer width="100%" height={200}>
                   <LineChart data={sensorHistory}>
                     <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                    <XAxis dataKey="time" stroke="#9ca3af" fontSize={10} />
-                    <YAxis stroke="#9ca3af" fontSize={10} />
+                    <XAxis dataKey="time" stroke="#9ca3af" fontSize={9} />
+                    <YAxis stroke="#9ca3af" fontSize={9} />
                     <Tooltip contentStyle={{ background: '#151e2f', border: '1px solid #374151' }} />
                     <Line type="monotone" dataKey="temperature" stroke="#ef4444" strokeWidth={2} dot={false} />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+
+              <div className="glass-card">
+                <h3 style={{ fontSize: '0.95rem', fontWeight: 600, marginBottom: '1rem', color: 'var(--accent-yellow)' }}>
+                  🔊 Acoustic Noise Stream (dB)
+                </h3>
+                <ResponsiveContainer width="100%" height={200}>
+                  <LineChart data={sensorHistory}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+                    <XAxis dataKey="time" stroke="#9ca3af" fontSize={9} />
+                    <YAxis stroke="#9ca3af" fontSize={9} />
+                    <Tooltip contentStyle={{ background: '#151e2f', border: '1px solid #374151' }} />
+                    <Line type="monotone" dataKey="acoustic" stroke="#f59e0b" strokeWidth={2} dot={false} />
                   </LineChart>
                 </ResponsiveContainer>
               </div>

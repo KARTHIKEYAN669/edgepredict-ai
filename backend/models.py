@@ -19,6 +19,9 @@ class Machine(Base):
     failure_risk = Column(Float, default=0.0)
     predicted_failure_type = Column(String, default="None")
     estimated_downtime_days = Column(Integer, default=0)
+    rul_hours = Column(Float, default=3750.0)  # Equipment Remaining Useful Life in hours
+    rul_days = Column(Float, default=234.0)    # Estimated RUL in operational days
+    health_score = Column(Float, default=95.0)  # Health score percentage (0-100%)
     operating_hours = Column(Float, default=0.0)
     last_update = Column(DateTime, default=datetime.utcnow)
 

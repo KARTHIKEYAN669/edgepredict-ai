@@ -96,20 +96,23 @@ def main():
     while True:
         ticks += 1
         
-        # Periodic fault injection to demonstrate the AI prediction and Dashboard warning response
-        # Every 30 ticks (~60 seconds), we inject a fault into one machine
-        if ticks % 30 == 10:
-            print(">>> Injecting Bearing Fault into M-001")
+        # Check backend for active interactive fault injections triggered from UI
+        try:
+            fault_res = requests.get("http://127.0.0.1:8000/api/simulator/faults", timeout=1)
+            if fault_res.status_code == 200:
+                active_overrides = fault_res.json()
+                for m_id, fault_val in active_overrides.items():
+                    if m_id in machines and fault_val:
+                        machines[m_id]["fault_type"] = fault_val
+                        machines[m_id]["fault_timer"] = 30
+        except Exception:
+            pass
+
+        # Periodic auto fault injection to demonstrate warning response if no interactive override is set
+        if ticks % 40 == 15 and not any(m.get("fault_type") for m in machines.values()):
+            print(">>> Auto-Injecting Bearing Fault into M-001")
             machines["M-001"]["fault_type"] = "bearing"
-            machines["M-001"]["fault_timer"] = 15 # duration of 15 ticks
-        elif ticks % 30 == 20:
-            print(">>> Injecting Overheating Fault into M-002")
-            machines["M-002"]["fault_type"] = "overheat"
-            machines["M-002"]["fault_timer"] = 15
-        elif ticks % 30 == 0:
-            print(">>> Injecting Pressure Leak into M-003")
-            machines["M-003"]["fault_type"] = "leak"
-            machines["M-003"]["fault_timer"] = 15
+            machines["M-001"]["fault_timer"] = 15
 
         for m_id, state in machines.items():
             # Decrement fault timer
